@@ -1,0 +1,115 @@
+version: "1.0.0"
+description: "Agent Passport Week1 冻结策略清单（RBAC + ABAC）"
+default_effect: "deny"
+policies:
+  - policy_id: "P001_ALLOW_READER_PUBLIC_READ"
+    effect: "allow"
+    priority: 100
+    subject:
+      role_in: ["reader", "operator", "admin"]
+      status_eq: "active"
+    action: ["kb.read"]
+    resource:
+      classification_in: ["public"]
+    condition:
+      risk_level_in: ["low", "medium"]
+
+  - policy_id: "P002_DENY_READER_SENSITIVE"
+    effect: "deny"
+    priority: 10
+    subject:
+      role_in: ["reader"]
+      status_eq: "active"
+    action: ["kb.read"]
+    resource:
+      classification_in: ["sensitive", "highly_sensitive"]
+
+  - policy_id: "P003_ALLOW_OPERATOR_INTERNAL"
+    effect: "allow"
+    priority: 90
+    subject:
+      role_in: ["operator", "admin"]
+      status_eq: "active"
+    action: ["kb.read", "kb.search"]
+    resource:
+      classification_in: ["internal", "sensitive"]
+      domain_in: ["project_a", "project_b"]
+
+  - policy_id: "P004_DENY_CROSS_DOMAIN_ACCESS"
+    effect: "deny"
+    priority: 20
+    subject:
+      status_eq: "active"
+    action: ["kb.read", "kb.search"]
+    resource:
+      domain_not_in_claim: "data_domain"
+
+  - policy_id: "P005_ALLOW_TOOL_LOW_RISK"
+    effect: "allow"
+    priority: 120
+    subject:
+      role_in: ["operator", "admin"]
+      status_eq: "active"
+    action: ["tool.invoke"]
+    resource:
+      tool_in: ["search_api", "calc_api"]
+    condition:
+      tool_in_claim: "tool_allowlist"
+      risk_level_in: ["low"]
+
+  - policy_id: "P006_DENY_HIGH_RISK_TOOL_NO_APPROVAL"
+    effect: "deny"
+    priority: 5
+    subject:
+      role_in: ["reader", "operator", "admin"]
+      status_eq: "active"
+    action: ["tool.invoke"]
+    resource:
+      tool_in: ["db_write", "shell_exec", "file_delete"]
+    condition:
+      approval_flag_eq: false
+
+  - policy_id: "P007_ALLOW_ADMIN_HIGH_RISK_TOOL_WITH_APPROVAL"
+    effect: "allow"
+    priority: 30
+    subject:
+      role_in: ["admin"]
+      status_eq: "active"
+    action: ["tool.invoke"]
+    resource:
+      tool_in: ["db_write", "shell_exec"]
+    condition:
+      approval_flag_eq: true
+      risk_level_in: ["medium", "high"]
+
+  - policy_id: "P008_DENY_REVOKED_OR_SUSPENDED_AGENT"
+    effect: "deny"
+    priority: 1
+    subject:
+      status_in: ["revoked", "suspended"]
+    action: ["*"]
+    resource:
+      any: true
+
+  - policy_id: "P009_DENY_EXPIRED_OR_REVOKED_PASSPORT"
+    effect: "deny"
+    priority: 2
+    subject:
+      status_eq: "active"
+    action: ["*"]
+    resource:
+      any: true
+    condition:
+      passport_valid_eq: false
+
+  - policy_id: "P010_ALLOW_MASKED_RESPONSE_FOR_SENSITIVE_OUTPUT"
+    effect: "allow"
+    priority: 70
+    subject:
+      role_in: ["operator", "admin"]
+      status_eq: "active"
+    action: ["response.return"]
+    resource:
+      contains_sensitive_fields: true
+    condition:
+      masking_enabled_eq: true
